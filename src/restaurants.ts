@@ -72,7 +72,7 @@ export function toProperties(r: NewRestaurant): Record<string, unknown> {
   rt("閉店時間", r.closingTime);
   url("Googleマップ", r.googleMaps);
   url("食べログ", r.tabelog);
-  rt("推薦者", r.recommender);
+  rt("登録者", r.recommender);
   rt("お店のおすすめ料理", r.recommendedDish);
   return p;
 }
@@ -88,7 +88,7 @@ export function toSummary(page: any): RestaurantSummary {
     id: page.id, url: page.url, name: plain(pr["店名"]?.title),
     area: s("エリア"), genre: s("ジャンル"), timeSlots: (pr["時間帯"]?.multi_select ?? []).map((x: any) => x.name),
     lunchPrice: s("ランチ価格帯"), dinnerPrice: s("ディナー価格帯"), closingTime: r("閉店時間"),
-    rating: s("Rating"), status: s("ステータス"), recommender: r("推薦者"), recommendedDish: r("お店のおすすめ料理"),
+    rating: s("Rating"), status: s("ステータス"), recommender: r("登録者"), recommendedDish: r("お店のおすすめ料理"),
     tabelog: u("食べログ"), googleMaps: u("Googleマップ"),
   };
 }

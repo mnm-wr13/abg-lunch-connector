@@ -134,3 +134,9 @@ test("findDuplicate also searches by the raw trimmed name", async () => {
 test("normalizeTabelog treats mobile host as the same", () => {
   expect(normalizeTabelog("https://s.tabelog.com/tokyo/A1/123/")).toBe("https://tabelog.com/tokyo/A1/123");
 });
+
+test("toProperties writes the recommender to the 登録者 column", () => {
+  const p: any = toProperties({ name: "店", recommender: "南" });
+  expect(p["登録者"].rich_text[0].text.content).toBe("南");
+  expect(p["推薦者"]).toBeUndefined();
+});

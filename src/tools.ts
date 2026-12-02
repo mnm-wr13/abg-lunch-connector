@@ -60,7 +60,7 @@ const addShape = {
   closing_time: str(300).optional(),
   google_maps_url: str(2000).optional(),
   tabelog_url: str(2000).optional(),
-  recommender: str(100).optional().describe("推薦者（ユーザーの名前）"),
+  recommender: str(100).optional().describe("登録者（ユーザーの名前）"),
   recommended_dish: str(300).optional(),
   dish_photo_urls: urls.optional().describe("料理の画像URL（画像そのもののURL、最大2）"),
   interior_photo_urls: urls.optional().describe("店内の画像URL（最大2）"),
