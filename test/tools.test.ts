@@ -84,3 +84,25 @@ test("search_restaurants builds an and-filter", async () => {
   ]);
   expect(textOf(r)).toContain("p1");
 });
+
+test("add_restaurant fills 最寄駅 from the Tabelog page when Claude did not pass it", async () => {
+  const calls = fakeNotion({
+    "POST /data_sources/": () => ({ results: [] }),
+    "POST /pages": () => page("new2", { name: "讚" }),
+    "GET https://tabelog.com": () => new Response("<td><p>新富町駅から273m</p></td>", { status: 200 }),
+  });
+  await addRestaurant(env, { name: "讚", tabelog_url: "https://tabelog.com/tokyo/A1313/A131301/13167631/" });
+  const create = calls.find((c) => c.path === "/pages")!;
+  expect(create.body.properties["最寄駅"].rich_text[0].text.content).toBe("新富町駅 徒歩4分");
+});
+
+test("add_restaurant still registers when the Tabelog page cannot be read", async () => {
+  const calls = fakeNotion({
+    "POST /data_sources/": () => ({ results: [] }),
+    "POST /pages": () => page("new3", { name: "店" }),
+    "GET https://tabelog.com": () => new Response("blocked", { status: 403 }),
+  });
+  const r = await addRestaurant(env, { name: "店", tabelog_url: "https://tabelog.com/tokyo/A1/A2/1/" });
+  expect(r.isError).toBeFalsy();
+  expect(calls.find((c) => c.path === "/pages")!.body.properties["最寄駅"]).toBeUndefined();
+});

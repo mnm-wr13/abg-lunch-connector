@@ -33,6 +33,25 @@ export function normalizeTabelog(url: string): string {
     .replace(/[?#].*$/, "").replace(/\/+$/, "");
 }
 
+/** Tabelog always prints the nearest station as 「〇〇駅から273m」; walking time at 80m/分. */
+export function stationFromTabelogHtml(html: string): string | undefined {
+  const i = html.indexOf("交通手段");
+  const m = (i >= 0 ? html.slice(i, i + 3000) : html).match(/([^\s<>「」]+?駅)から([\d.]+)(k?m)/);
+  if (!m) return undefined;
+  const meters = parseFloat(m[2]) * (m[3] === "km" ? 1000 : 1);
+  return `${m[1]} 徒歩${Math.max(1, Math.ceil(meters / 80))}分`;
+}
+
+/** Best effort: never blocks registration. */
+export async function stationFromTabelog(url: string): Promise<string | undefined> {
+  try {
+    const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0" } });
+    return res.ok ? stationFromTabelogHtml(await res.text()) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 const isHttpUrl = (u: string) => /^https?:\/\/\S+$/i.test(u);
 
 export function validateNew(r: NewRestaurant): string[] {

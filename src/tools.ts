@@ -4,7 +4,7 @@ import { notion } from "./notion";
 import {
   DATA_SOURCE_ID, DINNER_PRICES, GENRES, LUNCH_PRICES, PRIVATE_ROOMS, TIME_SLOTS,
   assertOurPage, ensureVisitorSection, findDuplicate, jstDate, normalizeTabelog,
-  photoSectionBlocks, queryRestaurants, toProperties, toSummary, validateNew,
+  photoSectionBlocks, queryRestaurants, stationFromTabelog, toProperties, toSummary, validateNew,
   type Env, type NewRestaurant,
 } from "./restaurants";
 import { signUploadToken } from "./token";
@@ -58,7 +58,7 @@ const addShape = {
   lunch_price: z.enum(LUNCH_PRICES as [string, ...string[]]).optional().describe("ランチの予算。お土産のお店はお土産の価格をここに入れる"),
   dinner_price: z.enum(DINNER_PRICES as [string, ...string[]]).optional(),
   closing_time: str(300).optional(),
-  nearest_station: str(100).optional().describe("最寄駅と徒歩分数（例：渋谷駅 徒歩5分）。食べログ・Googleマップで調べて入れる。複数あれば近い順に「、」区切り"),
+  nearest_station: str(100).optional().describe("最寄駅と徒歩分数（例：渋谷駅 徒歩5分）。食べログ・Googleマップで調べて入れる。省略すると食べログURLから自動で入る。複数あれば近い順に「、」区切り"),
   private_room: z.enum(PRIVATE_ROOMS as [string, ...string[]]).optional().describe("個室：食べログの「個室」欄が「有」なら⭕️、「無」なら❌、半個室のみなら半個室。分からなければ省略"),
   google_maps_url: str(2000).optional(),
   tabelog_url: str(2000).optional(),
@@ -87,6 +87,7 @@ export function addRestaurant(env: Env, a: AddArgs): Promise<Result> {
     if (errs.length) return fail(errs.join("\n"));
     const dup = await findDuplicate(env, r.name, r.tabelog);
     if (dup) return ok(`すでに登録されています（新しくは作りませんでした）\n${json(dup)}`);
+    if (!r.nearestStation?.trim() && r.tabelog) r.nearestStation = await stationFromTabelog(r.tabelog);
     const cover = r.coverUrl ?? r.dishPhotoUrls?.[0] ?? r.interiorPhotoUrls?.[0];
     const created = await notion(env, "POST", "/pages", {
       parent: { data_source_id: DATA_SOURCE_ID },

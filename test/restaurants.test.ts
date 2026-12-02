@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import {
   validateNew, toProperties, normalizeName, normalizeTabelog,
-  assertOurPage, photoSectionBlocks, toSummary, ensureVisitorSection, findDuplicate,
+  assertOurPage, photoSectionBlocks, toSummary, stationFromTabelogHtml, ensureVisitorSection, findDuplicate,
 } from "../src/restaurants";
 import { fakeNotion, env, page, h3 } from "./fakeNotion";
 
@@ -147,4 +147,10 @@ test("toSummary reads 個室", () => {
   const p: any = page("p1", { name: "店" });
   p.properties["個室"] = { type: "select", select: { name: "❌" } };
   expect(toSummary(p).privateRoom).toBe("❌");
+});
+
+test("stationFromTabelogHtml turns 「〇〇駅からNm」 into 徒歩分 (80m/分, rounded up)", () => {
+  expect(stationFromTabelogHtml("<p>八丁堀駅A2出口より徒歩約２分</p>\n<p>新富町駅から273m</p>")).toBe("新富町駅 徒歩4分");
+  expect(stationFromTabelogHtml("<p>渋谷駅から1.2km</p>")).toBe("渋谷駅 徒歩15分");
+  expect(stationFromTabelogHtml("<p>なにもない</p>")).toBeUndefined();
 });
