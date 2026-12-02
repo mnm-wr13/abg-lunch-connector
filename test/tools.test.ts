@@ -24,26 +24,24 @@ test("add_restaurant rejects unknown genre without calling Notion pages", async 
 test("add_restaurant creates page under the data source with photo section and cover", async () => {
   const calls = fakeNotion({
     "POST /data_sources/": () => ({ results: [] }),
-    "POST /pages": (c) => ({ ...page("new1", { name: c.body.properties["店名"].title[0].text.content, status: "行ってみたい" }) }),
+    "POST /pages": (c) => ({ ...page("new1", { name: c.body.properties["店名"].title[0].text.content}) }),
   });
-  const r = await addRestaurant(env, { name: "新店", genre: "和食", dish_photo_urls: ["https://img/a.jpg"] });
+  const r = await addRestaurant(env, { name: "新店", genre: "和食", nearest_station: "渋谷駅 徒歩5分", dish_photo_urls: ["https://img/a.jpg"] });
   expect(r.isError).toBeFalsy();
   const create = calls.find((c) => c.path === "/pages")!;
+  expect(create.body.properties["最寄駅"].rich_text[0].text.content).toBe("渋谷駅 徒歩5分");
+  expect(create.body.properties["ステータス"]).toBeUndefined();
   expect(create.body.parent).toEqual({ data_source_id: "af202aca-07f2-8333-a7b5-071a9fa264dc" });
   expect(create.body.cover).toEqual({ type: "external", external: { url: "https://img/a.jpg" } });
   expect(create.body.children.at(-2).heading_3.rich_text[0].text.content).toBe("🙋 行った人の写真");
   expect(textOf(r)).toContain("new1");
 });
 
-test("record_visit does not downgrade リピート確定", async () => {
-  const calls = fakeNotion({
-    "GET /pages/": () => page("p1", { name: "店", status: "リピート確定" }),
-    "PATCH /pages/": () => page("p1", { name: "店", status: "リピート確定" }),
-  });
-  await recordVisit(env, { page_id: "p1", status: "行った", rating: 4 });
-  const patch = calls.find((c) => c.method === "PATCH" && c.path.startsWith("/pages/"))!;
-  expect(patch.body.properties["ステータス"]).toBeUndefined();
-  expect(patch.body.properties["Rating"]).toEqual({ select: { name: "⭐️".repeat(4) } });
+test("record_visit requires a comment and never touches page properties", async () => {
+  const calls = fakeNotion({ "GET /pages/": () => page("p1", { name: "店" }) });
+  const r = await recordVisit(env, { page_id: "p1", comment: "  " });
+  expect(r.isError).toBe(true);
+  expect(calls.some((c) => c.method === "PATCH")).toBe(false);
 });
 
 test("record_visit appends dated comment after ensuring visitor section", async () => {
@@ -60,7 +58,7 @@ test("record_visit appends dated comment after ensuring visitor section", async 
 
 test("record_visit rejects page outside list", async () => {
   const calls = fakeNotion({ "GET /pages/": () => page("x", { name: "他" }, "11111111-1111-1111-1111-111111111111") });
-  const r = await recordVisit(env, { page_id: "x", rating: 5 });
+  const r = await recordVisit(env, { page_id: "x", comment: "良い" });
   expect(r.isError).toBe(true);
   expect(textOf(r)).toContain("ABGレストランリストのお店ではありません");
   expect(calls.some((c) => c.method === "PATCH")).toBe(false);

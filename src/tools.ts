@@ -2,9 +2,9 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { notion } from "./notion";
 import {
-  DATA_SOURCE_ID, DINNER_PRICES, GENRES, LUNCH_PRICES, STATUSES, TIME_SLOTS,
-  assertOurPage, ensureVisitorSection, findDuplicate, isStatusUpgrade, jstDate, normalizeTabelog,
-  photoSectionBlocks, queryRestaurants, ratingLabel, toProperties, toSummary, validateNew,
+  DATA_SOURCE_ID, DINNER_PRICES, GENRES, LUNCH_PRICES, TIME_SLOTS,
+  assertOurPage, ensureVisitorSection, findDuplicate, jstDate, normalizeTabelog,
+  photoSectionBlocks, queryRestaurants, toProperties, toSummary, validateNew,
   type Env, type NewRestaurant,
 } from "./restaurants";
 import { signUploadToken } from "./token";
@@ -31,10 +31,9 @@ const searchShape = {
   area: str(50).optional().describe("エリア（最寄り駅名。例：渋谷）"),
   genre: z.enum(GENRES as [string, ...string[]]).optional(),
   time_slot: z.enum(TIME_SLOTS as [string, ...string[]]).optional(),
-  status: z.enum(STATUSES as [string, ...string[]]).optional(),
   limit: z.number().int().min(1).max(50).optional().describe("最大件数（既定20）"),
 };
-type SearchArgs = { keyword?: string; tabelog_url?: string; area?: string; genre?: string; time_slot?: string; status?: string; limit?: number };
+type SearchArgs = { keyword?: string; tabelog_url?: string; area?: string; genre?: string; time_slot?: string; limit?: number };
 
 export function searchRestaurants(env: Env, a: SearchArgs): Promise<Result> {
   return guard(async () => {
@@ -44,7 +43,6 @@ export function searchRestaurants(env: Env, a: SearchArgs): Promise<Result> {
     if (a.area) and.push({ property: "エリア", select: { equals: a.area } });
     if (a.genre) and.push({ property: "ジャンル", select: { equals: a.genre } });
     if (a.time_slot) and.push({ property: "時間帯", multi_select: { contains: a.time_slot } });
-    if (a.status) and.push({ property: "ステータス", select: { equals: a.status } });
     const pages = await queryRestaurants(env, and.length ? { and } : undefined, a.limit ?? 20);
     return pages.length ? ok(json(pages.map(toSummary))) : ok("見つかりませんでした");
   });
@@ -55,9 +53,10 @@ const addShape = {
   area: str(50).optional().describe("最寄り駅名（「駅」は付けない）。新しい駅名もそのまま入れてよい"),
   genre: z.enum(GENRES as [string, ...string[]]).optional(),
   time_slots: z.array(z.enum(TIME_SLOTS as [string, ...string[]])).optional(),
-  lunch_price: z.enum(LUNCH_PRICES as [string, ...string[]]).optional(),
+  lunch_price: z.enum(LUNCH_PRICES as [string, ...string[]]).optional().describe("ランチの予算。お土産のお店はお土産の価格をここに入れる"),
   dinner_price: z.enum(DINNER_PRICES as [string, ...string[]]).optional(),
   closing_time: str(300).optional(),
+  nearest_station: str(100).optional().describe("最寄駅と徒歩分数（例：渋谷駅 徒歩5分）。食べログ・Googleマップで調べて入れる。複数あれば近い順に「、」区切り"),
   google_maps_url: str(2000).optional(),
   tabelog_url: str(2000).optional(),
   recommender: str(100).optional().describe("登録者（ユーザーの名前）"),
@@ -69,7 +68,7 @@ const addShape = {
 };
 type AddArgs = {
   name: string; area?: string; genre?: string; time_slots?: string[]; lunch_price?: string; dinner_price?: string;
-  closing_time?: string; google_maps_url?: string; tabelog_url?: string; recommender?: string; recommended_dish?: string;
+  closing_time?: string; nearest_station?: string; google_maps_url?: string; tabelog_url?: string; recommender?: string; recommended_dish?: string;
   dish_photo_urls?: string[]; interior_photo_urls?: string[]; cover_url?: string; photo_credit?: string;
 };
 
@@ -77,7 +76,7 @@ export function addRestaurant(env: Env, a: AddArgs): Promise<Result> {
   return guard(async () => {
     const r: NewRestaurant = {
       name: a.name, area: a.area, genre: a.genre, timeSlots: a.time_slots, lunchPrice: a.lunch_price, dinnerPrice: a.dinner_price,
-      closingTime: a.closing_time, googleMaps: a.google_maps_url, tabelog: a.tabelog_url, recommender: a.recommender,
+      closingTime: a.closing_time, nearestStation: a.nearest_station, googleMaps: a.google_maps_url, tabelog: a.tabelog_url, recommender: a.recommender,
       recommendedDish: a.recommended_dish, dishPhotoUrls: a.dish_photo_urls, interiorPhotoUrls: a.interior_photo_urls,
       coverUrl: a.cover_url, photoCredit: a.photo_credit,
     };
@@ -98,31 +97,21 @@ export function addRestaurant(env: Env, a: AddArgs): Promise<Result> {
 
 const visitShape = {
   page_id: str(100).describe("search_restaurants / add_restaurant で得たページID"),
-  status: z.enum(["行った", "リピート確定"]).optional(),
-  rating: z.number().int().min(1).max(5).optional().describe("★の数（1〜5）"),
-  comment: str(500).optional().describe("ひとこと感想"),
+  comment: str(500).describe("ひとこと感想"),
   name: str(100).optional().describe("記入者の名前"),
 };
-type VisitArgs = { page_id: string; status?: string; rating?: number; comment?: string; name?: string };
+type VisitArgs = { page_id: string; comment: string; name?: string };
 
 export function recordVisit(env: Env, a: VisitArgs): Promise<Result> {
   return guard(async () => {
-    if (!a.status && !a.rating && !a.comment?.trim()) return fail("ステータス・Rating・感想のどれかを指定してください");
+    if (!a.comment?.trim()) return fail("感想を書いてください");
     const page = await assertOurPage(env, a.page_id);
-    const current = toSummary(page);
-    const properties: Record<string, unknown> = {};
-    if (a.status && isStatusUpgrade(current.status, a.status)) properties["ステータス"] = { select: { name: a.status } };
-    if (a.rating) properties["Rating"] = { select: { name: ratingLabel(a.rating) } };
-    let updated = page;
-    if (Object.keys(properties).length) updated = await notion(env, "PATCH", `/pages/${page.id}`, { properties });
-    if (a.comment?.trim()) {
-      await ensureVisitorSection(env, page.id);
-      const line = `${a.name?.trim() || "匿名"}：${a.comment.trim()}（${jstDate()}）`;
-      await notion(env, "PATCH", `/blocks/${page.id}/children`, {
-        children: [{ type: "paragraph", paragraph: { rich_text: [{ type: "text", text: { content: line } }] } }],
-      });
-    }
-    return ok(`記録しました\n${json(toSummary(updated))}`);
+    await ensureVisitorSection(env, page.id);
+    const line = `${a.name?.trim() || "匿名"}：${a.comment.trim()}（${jstDate()}）`;
+    await notion(env, "PATCH", `/blocks/${page.id}/children`, {
+      children: [{ type: "paragraph", paragraph: { rich_text: [{ type: "text", text: { content: line } }] } }],
+    });
+    return ok(`記録しました\n${json(toSummary(page))}`);
   });
 }
 
@@ -143,11 +132,11 @@ export function createServer(env: Env, origin: string): McpServer {
     inputSchema: z.object(searchShape),
   }, (a) => searchRestaurants(env, a));
   server.registerTool("add_restaurant", {
-    description: "ABGレストランリストにお店を1件登録する。同じ店名・同じ食べログURLの行があれば作らずにその行を返す。ステータスは「行ってみたい」で登録される。",
+    description: "ABGレストランリストにお店を1件登録する。同じ店名・同じ食べログURLの行があれば作らずにその行を返す。登録前に最寄駅（徒歩分数つき）を調べて nearest_station に入れる。",
     inputSchema: z.object(addShape),
   }, (a) => addRestaurant(env, a));
   server.registerTool("record_visit", {
-    description: "お店に行った記録を付ける（ステータス・Rating★1〜5・ひとこと感想）。ステータスは上げる方向にだけ変わる。",
+    description: "お店に行った人のひとこと感想を、そのお店のページに日付つきで書き足す。",
     inputSchema: z.object(visitShape),
   }, (a) => recordVisit(env, a));
   server.registerTool("get_photo_upload_link", {

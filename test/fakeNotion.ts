@@ -27,13 +27,12 @@ export function fakeNotion(routes: Record<string, Route>) {
 export const DS = "af202aca-07f2-8333-a7b5-071a9fa264dc";
 export const env = { NOTION_TOKEN: "t", UPLOAD_SECRET: "secret", MCP_PATH_SECRET: "mcp" };
 
-export function page(id: string, props: { name: string; status?: string; tabelog?: string }, ds = DS) {
+export function page(id: string, props: { name: string; tabelog?: string }, ds = DS) {
   return {
     object: "page", id, url: `https://www.notion.so/${id}`,
     parent: { type: "data_source_id", data_source_id: ds },
     properties: {
       店名: { type: "title", title: [{ plain_text: props.name }] },
-      ステータス: { type: "select", select: props.status ? { name: props.status } : null },
       食べログ: { type: "url", url: props.tabelog ?? null },
       時間帯: { type: "multi_select", multi_select: [] },
     },

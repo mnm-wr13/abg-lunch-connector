@@ -4,29 +4,24 @@ export interface Env { NOTION_TOKEN: string; UPLOAD_SECRET: string; MCP_PATH_SEC
 
 export interface RestaurantSummary {
   id: string; url: string; name: string; area?: string; genre?: string; timeSlots: string[];
-  lunchPrice?: string; dinnerPrice?: string; closingTime?: string; rating?: string; status?: string;
+  lunchPrice?: string; dinnerPrice?: string; closingTime?: string; nearestStation?: string;
   recommender?: string; recommendedDish?: string; tabelog?: string; googleMaps?: string;
 }
 
 export interface NewRestaurant {
   name: string; area?: string; genre?: string; timeSlots?: string[]; lunchPrice?: string; dinnerPrice?: string;
-  closingTime?: string; googleMaps?: string; tabelog?: string; recommender?: string; recommendedDish?: string;
+  closingTime?: string; nearestStation?: string; googleMaps?: string; tabelog?: string; recommender?: string; recommendedDish?: string;
   dishPhotoUrls?: string[]; interiorPhotoUrls?: string[]; coverUrl?: string; photoCredit?: string;
 }
 
 export const DATA_SOURCE_ID = "af202aca-07f2-8333-a7b5-071a9fa264dc";
-export const GENRES = ["和食", "洋食", "中華", "イタリアン", "フレンチ", "エスニック", "カレー", "ラーメン・麺", "定食", "肉料理", "シーフード", "カフェ", "メキシカン", "アメリカン", "地中海料理", "ヴィーガン", "スペイン料理", "インド料理"];
-export const TIME_SLOTS = ["ランチ", "ディナー", "会食"];
+export const GENRES = ["和食", "洋食", "中華", "イタリアン", "フレンチ", "エスニック", "カレー", "ラーメン・麺", "定食", "肉料理", "シーフード", "カフェ", "メキシカン", "アメリカン", "地中海料理", "ヴィーガン", "スペイン料理", "インド料理", "和菓子"];
+export const TIME_SLOTS = ["ランチ", "ディナー", "会食", "お土産"];
 export const LUNCH_PRICES = ["〜¥999", "¥1000〜1999", "¥2000〜2999", "¥3000〜"];
 export const DINNER_PRICES = ["〜¥2999", "¥3000〜4999", "¥5000〜7999", "¥8000〜"];
-export const STATUSES = ["行ってみたい", "行った", "リピート確定"];
 export const VISITOR_HEADING = "🙋 行った人の写真";
 export const VISITOR_GUIDE = "ここに実際に行った人が撮った写真を貼ってください。";
 export const NOT_OURS = "ABGレストランリストのお店ではありません";
-
-export function ratingLabel(n: number): string {
-  return "⭐️".repeat(n);
-}
 
 export function normalizeName(s: string): string {
   return s.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
@@ -59,7 +54,6 @@ const text = (s: string) => [{ type: "text", text: { content: s } }];
 export function toProperties(r: NewRestaurant): Record<string, unknown> {
   const p: Record<string, unknown> = {
     店名: { title: text(r.name.trim()) },
-    ステータス: { select: { name: "行ってみたい" } },
   };
   const sel = (k: string, v?: string) => { if (v) p[k] = { select: { name: v } }; };
   const rt = (k: string, v?: string) => { if (v) p[k] = { rich_text: text(v) }; };
@@ -70,6 +64,7 @@ export function toProperties(r: NewRestaurant): Record<string, unknown> {
   sel("ランチ価格帯", r.lunchPrice);
   sel("ディナー価格帯", r.dinnerPrice);
   rt("閉店時間", r.closingTime);
+  rt("最寄駅", r.nearestStation);
   url("Googleマップ", r.googleMaps);
   url("食べログ", r.tabelog);
   rt("登録者", r.recommender);
@@ -88,7 +83,7 @@ export function toSummary(page: any): RestaurantSummary {
     id: page.id, url: page.url, name: plain(pr["店名"]?.title),
     area: s("エリア"), genre: s("ジャンル"), timeSlots: (pr["時間帯"]?.multi_select ?? []).map((x: any) => x.name),
     lunchPrice: s("ランチ価格帯"), dinnerPrice: s("ディナー価格帯"), closingTime: r("閉店時間"),
-    rating: s("Rating"), status: s("ステータス"), recommender: r("登録者"), recommendedDish: r("お店のおすすめ料理"),
+    nearestStation: r("最寄駅"), recommender: r("登録者"), recommendedDish: r("お店のおすすめ料理"),
     tabelog: u("食べログ"), googleMaps: u("Googleマップ"),
   };
 }
@@ -118,11 +113,6 @@ export function photoSectionBlocks(r: NewRestaurant): object[] {
   return blocks;
 }
 
-const STATUS_RANK: Record<string, number> = { 行ってみたい: 0, 行った: 1, リピート確定: 2 };
-
-export function isStatusUpgrade(from: string | undefined, to: string): boolean {
-  return (STATUS_RANK[to] ?? -1) > (from === undefined ? -1 : STATUS_RANK[from] ?? -1);
-}
 
 const bare = (id: string) => id.replace(/-/g, "").toLowerCase();
 

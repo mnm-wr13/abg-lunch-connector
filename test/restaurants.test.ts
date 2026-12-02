@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import {
-  validateNew, toProperties, normalizeName, normalizeTabelog, isStatusUpgrade,
-  assertOurPage, photoSectionBlocks, ensureVisitorSection, findDuplicate, ratingLabel,
+  validateNew, toProperties, normalizeName, normalizeTabelog,
+  assertOurPage, photoSectionBlocks, toSummary, ensureVisitorSection, findDuplicate,
 } from "../src/restaurants";
 import { fakeNotion, env, page, h3 } from "./fakeNotion";
 
@@ -25,17 +25,13 @@ test("validateNew rejects non-http url", () => {
   expect(validateNew({ name: "店", tabelog: "javascript:alert(1)" }).length).toBe(1);
 });
 
-test("toProperties sets status 行ってみたい and no Rating", () => {
-  const p: any = toProperties({ name: "店", genre: "和食", timeSlots: ["ランチ"] });
-  expect(p["ステータス"]).toEqual({ select: { name: "行ってみたい" } });
-  expect(p["Rating"]).toBeUndefined();
+test("toProperties writes 最寄駅 as text and no ステータス", () => {
+  const p: any = toProperties({ name: "店", genre: "和食", timeSlots: ["ランチ"], nearestStation: "渋谷駅 徒歩5分" });
+  expect(p["ステータス"]).toBeUndefined();
+  expect(p["最寄駅"]).toEqual({ rich_text: [{ type: "text", text: { content: "渋谷駅 徒歩5分" } }] });
   expect(p["店名"].title[0].text.content).toBe("店");
   expect(p["時間帯"]).toEqual({ multi_select: [{ name: "ランチ" }] });
   expect(p["エリア"]).toBeUndefined();
-});
-
-test("ratingLabel uses the exact star option", () => {
-  expect(ratingLabel(3)).toBe("⭐️⭐️⭐️");
 });
 
 test("normalizeName ignores full-width space, case and extra spaces", () => {
@@ -44,13 +40,6 @@ test("normalizeName ignores full-width space, case and extra spaces", () => {
 
 test("normalizeTabelog strips query, hash, trailing slash and http", () => {
   expect(normalizeTabelog("http://tabelog.com/tokyo/A1/123/?x=1#a")).toBe("https://tabelog.com/tokyo/A1/123");
-});
-
-test("isStatusUpgrade never goes down", () => {
-  expect(isStatusUpgrade("行ってみたい", "行った")).toBe(true);
-  expect(isStatusUpgrade("リピート確定", "行った")).toBe(false);
-  expect(isStatusUpgrade(undefined, "行った")).toBe(true);
-  expect(isStatusUpgrade("行った", "行った")).toBe(false);
 });
 
 test("assertOurPage rejects other data source", async () => {
@@ -139,4 +128,10 @@ test("toProperties writes the recommender to the 登録者 column", () => {
   const p: any = toProperties({ name: "店", recommender: "南" });
   expect(p["登録者"].rich_text[0].text.content).toBe("南");
   expect(p["推薦者"]).toBeUndefined();
+});
+
+test("toSummary reads 最寄駅", () => {
+  const p: any = page("p1", { name: "店" });
+  p.properties["最寄駅"] = { type: "rich_text", rich_text: [{ plain_text: "神泉駅 徒歩3分" }] };
+  expect(toSummary(p).nearestStation).toBe("神泉駅 徒歩3分");
 });
