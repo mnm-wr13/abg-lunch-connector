@@ -26,10 +26,10 @@ test("add_restaurant creates page under the data source with photo section and c
     "POST /data_sources/": () => ({ results: [] }),
     "POST /pages": (c) => ({ ...page("new1", { name: c.body.properties["店名"].title[0].text.content}) }),
   });
-  const r = await addRestaurant(env, { name: "新店", genre: "和食", nearest_station: "渋谷駅 徒歩5分", dish_photo_urls: ["https://img/a.jpg"] });
+  const r = await addRestaurant(env, { name: "新店", genre: "和食", dish_photo_urls: ["https://img/a.jpg"] });
   expect(r.isError).toBeFalsy();
   const create = calls.find((c) => c.path === "/pages")!;
-  expect(create.body.properties["最寄駅"].rich_text[0].text.content).toBe("渋谷駅 徒歩5分");
+  expect(create.body.properties["最寄駅"]).toBeUndefined();
   expect(create.body.properties["ステータス"]).toBeUndefined();
   expect(create.body.parent).toEqual({ data_source_id: "af202aca-07f2-8333-a7b5-071a9fa264dc" });
   expect(create.body.cover).toEqual({ type: "external", external: { url: "https://img/a.jpg" } });

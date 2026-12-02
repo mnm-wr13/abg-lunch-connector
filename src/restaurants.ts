@@ -4,13 +4,13 @@ export interface Env { NOTION_TOKEN: string; UPLOAD_SECRET: string; MCP_PATH_SEC
 
 export interface RestaurantSummary {
   id: string; url: string; name: string; area?: string; genre?: string; timeSlots: string[];
-  lunchPrice?: string; dinnerPrice?: string; closingTime?: string; nearestStation?: string;
+  lunchPrice?: string; dinnerPrice?: string; closingTime?: string;
   recommender?: string; recommendedDish?: string; tabelog?: string; googleMaps?: string;
 }
 
 export interface NewRestaurant {
   name: string; area?: string; genre?: string; timeSlots?: string[]; lunchPrice?: string; dinnerPrice?: string;
-  closingTime?: string; nearestStation?: string; googleMaps?: string; tabelog?: string; recommender?: string; recommendedDish?: string;
+  closingTime?: string; googleMaps?: string; tabelog?: string; recommender?: string; recommendedDish?: string;
   dishPhotoUrls?: string[]; interiorPhotoUrls?: string[]; coverUrl?: string; photoCredit?: string;
 }
 
@@ -64,7 +64,6 @@ export function toProperties(r: NewRestaurant): Record<string, unknown> {
   sel("ランチ価格帯", r.lunchPrice);
   sel("ディナー価格帯", r.dinnerPrice);
   rt("閉店時間", r.closingTime);
-  rt("最寄駅", r.nearestStation);
   url("Googleマップ", r.googleMaps);
   url("食べログ", r.tabelog);
   rt("登録者", r.recommender);
@@ -83,7 +82,7 @@ export function toSummary(page: any): RestaurantSummary {
     id: page.id, url: page.url, name: plain(pr["店名"]?.title),
     area: s("エリア"), genre: s("ジャンル"), timeSlots: (pr["時間帯"]?.multi_select ?? []).map((x: any) => x.name),
     lunchPrice: s("ランチ価格帯"), dinnerPrice: s("ディナー価格帯"), closingTime: r("閉店時間"),
-    nearestStation: r("最寄駅"), recommender: r("登録者"), recommendedDish: r("お店のおすすめ料理"),
+    recommender: r("登録者"), recommendedDish: r("お店のおすすめ料理"),
     tabelog: u("食べログ"), googleMaps: u("Googleマップ"),
   };
 }

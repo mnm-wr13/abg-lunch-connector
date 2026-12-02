@@ -56,7 +56,6 @@ const addShape = {
   lunch_price: z.enum(LUNCH_PRICES as [string, ...string[]]).optional().describe("ランチの予算。お土産のお店はお土産の価格をここに入れる"),
   dinner_price: z.enum(DINNER_PRICES as [string, ...string[]]).optional(),
   closing_time: str(300).optional(),
-  nearest_station: str(100).optional().describe("最寄駅と徒歩分数（例：渋谷駅 徒歩5分）。食べログ・Googleマップで調べて入れる。複数あれば近い順に「、」区切り"),
   google_maps_url: str(2000).optional(),
   tabelog_url: str(2000).optional(),
   recommender: str(100).optional().describe("登録者（ユーザーの名前）"),
@@ -68,7 +67,7 @@ const addShape = {
 };
 type AddArgs = {
   name: string; area?: string; genre?: string; time_slots?: string[]; lunch_price?: string; dinner_price?: string;
-  closing_time?: string; nearest_station?: string; google_maps_url?: string; tabelog_url?: string; recommender?: string; recommended_dish?: string;
+  closing_time?: string; google_maps_url?: string; tabelog_url?: string; recommender?: string; recommended_dish?: string;
   dish_photo_urls?: string[]; interior_photo_urls?: string[]; cover_url?: string; photo_credit?: string;
 };
 
@@ -76,7 +75,7 @@ export function addRestaurant(env: Env, a: AddArgs): Promise<Result> {
   return guard(async () => {
     const r: NewRestaurant = {
       name: a.name, area: a.area, genre: a.genre, timeSlots: a.time_slots, lunchPrice: a.lunch_price, dinnerPrice: a.dinner_price,
-      closingTime: a.closing_time, nearestStation: a.nearest_station, googleMaps: a.google_maps_url, tabelog: a.tabelog_url, recommender: a.recommender,
+      closingTime: a.closing_time, googleMaps: a.google_maps_url, tabelog: a.tabelog_url, recommender: a.recommender,
       recommendedDish: a.recommended_dish, dishPhotoUrls: a.dish_photo_urls, interiorPhotoUrls: a.interior_photo_urls,
       coverUrl: a.cover_url, photoCredit: a.photo_credit,
     };
@@ -132,7 +131,7 @@ export function createServer(env: Env, origin: string): McpServer {
     inputSchema: z.object(searchShape),
   }, (a) => searchRestaurants(env, a));
   server.registerTool("add_restaurant", {
-    description: "ABGレストランリストにお店を1件登録する。同じ店名・同じ食べログURLの行があれば作らずにその行を返す。登録前に最寄駅（徒歩分数つき）を調べて nearest_station に入れる。",
+    description: "ABGレストランリストにお店を1件登録する。同じ店名・同じ食べログURLの行があれば作らずにその行を返す。",
     inputSchema: z.object(addShape),
   }, (a) => addRestaurant(env, a));
   server.registerTool("record_visit", {
