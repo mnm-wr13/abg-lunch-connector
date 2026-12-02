@@ -58,7 +58,7 @@ const addShape = {
   lunch_price: z.enum(LUNCH_PRICES as [string, ...string[]]).optional().describe("ランチの予算。お土産のお店はお土産の価格をここに入れる"),
   dinner_price: z.enum(DINNER_PRICES as [string, ...string[]]).optional(),
   closing_time: str(300).optional(),
-  nearest_station: str(100).optional().describe("最寄駅と徒歩分数（例：渋谷駅 徒歩5分）。食べログ・Googleマップで調べて入れる。省略すると食べログURLから自動で入る。複数あれば近い順に「、」区切り"),
+  nearest_station: str(100).optional().describe("最寄駅と徒歩分数（例：渋谷駅 徒歩5分）。食べログ・Googleマップで調べて入れる。必須。省略すると食べログURLから自動で探し、分からなければ登録できない。複数あれば近い順に「、」区切り"),
   private_room: z.enum(PRIVATE_ROOMS as [string, ...string[]]).optional().describe("個室：食べログの「個室」欄が「有」なら⭕️、「無」なら❌、半個室のみなら半個室。分からなければ省略"),
   google_maps_url: str(2000).optional(),
   tabelog_url: str(2000).optional(),
@@ -88,6 +88,9 @@ export function addRestaurant(env: Env, a: AddArgs): Promise<Result> {
     const dup = await findDuplicate(env, r.name, r.tabelog);
     if (dup) return ok(`すでに登録されています（新しくは作りませんでした）\n${json(dup)}`);
     if (!r.nearestStation?.trim() && r.tabelog) r.nearestStation = await stationFromTabelog(r.tabelog);
+    if (!r.nearestStation?.trim()) {
+      return fail("最寄駅が分からないため登録していません。食べログのページが見つからない場合は、ユーザーに「食べログが見つかりませんでした。GoogleマップのURLを貼ってください」と頼み、その住所から最寄駅を調べて nearest_station に入れて、もう一度 add_restaurant を呼んでください。");
+    }
     const cover = r.coverUrl ?? r.dishPhotoUrls?.[0] ?? r.interiorPhotoUrls?.[0];
     const created = await notion(env, "POST", "/pages", {
       parent: { data_source_id: DATA_SOURCE_ID },
