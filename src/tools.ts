@@ -139,11 +139,11 @@ export function photoUploadLink(env: Env, origin: string, a: { page_id: string; 
 export function createServer(env: Env, origin: string): McpServer {
   const server = new McpServer({ name: "abg-lunch", version: "1.0.0" });
   server.registerTool("search_restaurants", {
-    description: "ABGランチリストのお店を探す。登録前の確認、「渋谷でおすすめある？」などの質問への回答、評価や写真の対象店のページID特定に使う。",
+    description: "ABGレストランリストのお店を探す。登録前の確認、「渋谷でおすすめある？」などの質問への回答、評価や写真の対象店のページID特定に使う。",
     inputSchema: z.object(searchShape),
   }, (a) => searchRestaurants(env, a));
   server.registerTool("add_restaurant", {
-    description: "ABGランチリストにお店を1件登録する。同じ店名・同じ食べログURLの行があれば作らずにその行を返す。ステータスは「行ってみたい」で登録される。",
+    description: "ABGレストランリストにお店を1件登録する。同じ店名・同じ食べログURLの行があれば作らずにその行を返す。ステータスは「行ってみたい」で登録される。",
     inputSchema: z.object(addShape),
   }, (a) => addRestaurant(env, a));
   server.registerTool("record_visit", {

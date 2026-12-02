@@ -8,7 +8,7 @@ const EXPIRED = "リンクの期限が切れているか、正しくありませ
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 function html(body: string, status = 200): Response {
-  return new Response(`<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>写真を送る｜ABGランチ</title>
+  return new Response(`<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>写真を送る｜ABGレストラン</title>
 <style>
 :root{color-scheme:light dark;--bg:#fff;--fg:#1d1d1f;--sub:#6e6e73;--accent:#d9480f;--line:#e5e5ea}
 @media (prefers-color-scheme:dark){:root{--bg:#1c1c1e;--fg:#f5f5f7;--sub:#a1a1a6;--line:#38383a}}

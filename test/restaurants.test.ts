@@ -55,12 +55,12 @@ test("isStatusUpgrade never goes down", () => {
 
 test("assertOurPage rejects other data source", async () => {
   fakeNotion({ "GET /pages/": () => page("p1", { name: "x" }, "00000000-0000-0000-0000-000000000000") });
-  await expect(assertOurPage(env, "p1")).rejects.toThrow("ABGランチリストのお店ではありません");
+  await expect(assertOurPage(env, "p1")).rejects.toThrow("ABGレストランリストのお店ではありません");
 });
 
 test("assertOurPage rejects 404", async () => {
   fakeNotion({});
-  await expect(assertOurPage(env, "nope")).rejects.toThrow("ABGランチリストのお店ではありません");
+  await expect(assertOurPage(env, "nope")).rejects.toThrow("ABGレストランリストのお店ではありません");
 });
 
 test("assertOurPage accepts our page", async () => {

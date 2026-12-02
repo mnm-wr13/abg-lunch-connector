@@ -22,7 +22,7 @@ export const DINNER_PRICES = ["〜¥2999", "¥3000〜4999", "¥5000〜7999", "¥
 export const STATUSES = ["行ってみたい", "行った", "リピート確定"];
 export const VISITOR_HEADING = "🙋 行った人の写真";
 export const VISITOR_GUIDE = "ここに実際に行った人が撮った写真を貼ってください。";
-export const NOT_OURS = "ABGランチリストのお店ではありません";
+export const NOT_OURS = "ABGレストランリストのお店ではありません";
 
 export function ratingLabel(n: number): string {
   return "⭐️".repeat(n);

@@ -62,7 +62,7 @@ test("record_visit rejects page outside list", async () => {
   const calls = fakeNotion({ "GET /pages/": () => page("x", { name: "他" }, "11111111-1111-1111-1111-111111111111") });
   const r = await recordVisit(env, { page_id: "x", rating: 5 });
   expect(r.isError).toBe(true);
-  expect(textOf(r)).toContain("ABGランチリストのお店ではありません");
+  expect(textOf(r)).toContain("ABGレストランリストのお店ではありません");
   expect(calls.some((c) => c.method === "PATCH")).toBe(false);
 });
 

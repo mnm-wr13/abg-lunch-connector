@@ -1,6 +1,6 @@
-# ABGランチ コネクタ
+# ABGレストラン コネクタ
 
-claude.ai の Project「ABG restaurant list」から Notion「ABGランチリスト」を読み書きする自作コネクタ（MCP サーバー）と、写真アップロード画面。Cloudflare Workers 上で動く。
+claude.ai の Project「ABG restaurant list」から Notion「ABGレストランリスト」を読み書きする自作コネクタ（MCP サーバー）と、写真アップロード画面。Cloudflare Workers 上で動く。
 
 設計：`../docs/specs/2026-12-02-abg-lunch-connector-design.md`
 
