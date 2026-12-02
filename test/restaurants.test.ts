@@ -25,10 +25,10 @@ test("validateNew rejects non-http url", () => {
   expect(validateNew({ name: "店", tabelog: "javascript:alert(1)" }).length).toBe(1);
 });
 
-test("toProperties writes neither 最寄駅 nor ステータス", () => {
-  const p: any = toProperties({ name: "店", genre: "和食", timeSlots: ["ランチ"] });
+test("toProperties writes 最寄駅 as text and no ステータス", () => {
+  const p: any = toProperties({ name: "店", genre: "和食", timeSlots: ["ランチ"], nearestStation: "渋谷駅 徒歩5分" });
   expect(p["ステータス"]).toBeUndefined();
-  expect(p["最寄駅"]).toBeUndefined();
+  expect(p["最寄駅"]).toEqual({ rich_text: [{ type: "text", text: { content: "渋谷駅 徒歩5分" } }] });
   expect(p["店名"].title[0].text.content).toBe("店");
   expect(p["時間帯"]).toEqual({ multi_select: [{ name: "ランチ" }] });
   expect(p["エリア"]).toBeUndefined();
@@ -130,3 +130,8 @@ test("toProperties writes the recommender to the 登録者 column", () => {
   expect(p["推薦者"]).toBeUndefined();
 });
 
+test("toSummary reads 最寄駅", () => {
+  const p: any = page("p1", { name: "店" });
+  p.properties["最寄駅"] = { type: "rich_text", rich_text: [{ plain_text: "神泉駅 徒歩3分" }] };
+  expect(toSummary(p).nearestStation).toBe("神泉駅 徒歩3分");
+});
