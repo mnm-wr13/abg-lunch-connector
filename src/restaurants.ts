@@ -33,7 +33,8 @@ export function normalizeName(s: string): string {
 }
 
 export function normalizeTabelog(url: string): string {
-  return url.trim().replace(/^http:/i, "https:").replace(/[?#].*$/, "").replace(/\/+$/, "");
+  return url.trim().replace(/^http:/i, "https:").replace(/^https:\/\/s\.tabelog\.com/i, "https://tabelog.com")
+    .replace(/[?#].*$/, "").replace(/\/+$/, "");
 }
 
 const isHttpUrl = (u: string) => /^https?:\/\/\S+$/i.test(u);
@@ -146,15 +147,18 @@ export async function queryRestaurants(env: Env, filter: unknown, pageSize = 100
 
 export async function findDuplicate(env: Env, name: string, tabelog?: string): Promise<RestaurantSummary | null> {
   const n = normalizeName(name);
-  // Search by the longest word so spacing variants still come back from Notion; exact match is decided locally.
-  const key = n.split(" ").sort((a, b) => b.length - a.length)[0];
-  const or: unknown[] = [{ property: "店名", title: { contains: key } }];
+  const squash = (s: string) => normalizeName(s).replace(/ /g, "");
+  // Search Notion broadly (raw name + longest word, raw and normalized); the exact match is decided locally.
+  const longest = (s: string) => s.split(/\s+/).sort((a, b) => b.length - a.length)[0];
+  const raw = name.trim();
+  const keys = [...new Set([raw, longest(raw), longest(n)].filter(Boolean))];
+  const or: unknown[] = keys.map((k) => ({ property: "店名", title: { contains: k } }));
   const t = tabelog ? normalizeTabelog(tabelog) : undefined;
   if (t) or.push({ property: "食べログ", url: { contains: t.replace(/^https:\/\//, "") } });
   const pages = await queryRestaurants(env, { or });
   const hit = pages.find((p) => {
     const s = toSummary(p);
-    return normalizeName(s.name) === n || (t !== undefined && s.tabelog !== undefined && normalizeTabelog(s.tabelog) === t);
+    return squash(s.name) === squash(n) || (t !== undefined && s.tabelog !== undefined && normalizeTabelog(s.tabelog) === t);
   });
   return hit ? toSummary(hit) : null;
 }

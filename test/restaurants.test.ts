@@ -118,3 +118,19 @@ test("findDuplicate returns null for a different shop", async () => {
   fakeNotion({ "POST /data_sources/": () => ({ results: [page("p9", { name: "ABG食堂 恵比寿店" })] }) });
   expect(await findDuplicate(env, "ABG食堂 渋谷店")).toBeNull();
 });
+
+test("findDuplicate matches name with and without spaces", async () => {
+  fakeNotion({ "POST /data_sources/": () => ({ results: [page("p9", { name: "鮨 さいとう" })] }) });
+  expect((await findDuplicate(env, "鮨さいとう"))?.id).toBe("p9");
+});
+
+test("findDuplicate also searches by the raw trimmed name", async () => {
+  const calls = fakeNotion({ "POST /data_sources/": () => ({ results: [] }) });
+  await findDuplicate(env, " ＢＥＥＦ　ＫＩＴＣＨＥＮ ");
+  const contains = calls[0].body.filter.or.map((f: any) => f.title?.contains).filter(Boolean);
+  expect(contains).toContain("ＢＥＥＦ　ＫＩＴＣＨＥＮ");
+});
+
+test("normalizeTabelog treats mobile host as the same", () => {
+  expect(normalizeTabelog("https://s.tabelog.com/tokyo/A1/123/")).toBe("https://tabelog.com/tokyo/A1/123");
+});

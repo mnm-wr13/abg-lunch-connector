@@ -80,3 +80,13 @@ test("POST rejects page outside list", async () => {
   expect(res.status).toBe(403);
   expect(calls.some((c) => c.path.startsWith("/file_uploads"))).toBe(false);
 });
+
+test("POST returns Japanese JSON error when Notion fails", async () => {
+  fakeNotion({
+    "GET /pages/": () => page("p1", { name: "店" }),
+    "POST /file_uploads": () => new Response(JSON.stringify({ code: "service_unavailable", message: "down" }), { status: 503 }),
+  });
+  const res = await handleUploadPost(post(await tok(), new File(["img"], "a.jpg", { type: "image/jpeg" })), env);
+  expect(res.status).toBe(502);
+  expect(((await res.json()) as any).error).toContain("Notionに載せられませんでした");
+});

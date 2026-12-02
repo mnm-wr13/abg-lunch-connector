@@ -40,21 +40,23 @@ export async function handleUploadPage(req: Request, env: Env): Promise<Response
 <div id="msg" role="status" aria-live="polite"></div>
 <script>
 const MAX=${MAX_BYTES},f=document.getElementById('f'),b=document.getElementById('send'),m=document.getElementById('msg');
-f.onchange=()=>{const n=Math.min(f.files.length,5);document.getElementById('pickText').textContent=n?n+'枚選びました':'📷 写真を選ぶ';b.disabled=!n;m.textContent=f.files.length>5?'6枚目以降は送りません':''};
+let files=[],done=0; // done survives a failed run so pressing 送る again resumes instead of re-sending
+f.onchange=()=>{files=[...f.files].slice(0,5);done=0;const n=files.length;document.getElementById('pickText').textContent=n?n+'枚選びました':'📷 写真を選ぶ';b.disabled=!n;m.textContent=f.files.length>5?'6枚目以降は送りません':''};
 async function shrink(file){
-  const img=await createImageBitmap(file);const s=Math.min(1,1600/Math.max(img.width,img.height));
+  let img;try{img=await createImageBitmap(file)}catch(e){throw new Error('この写真は読み込めませんでした（JPEG/PNGで選んでください）')}
+  const s=Math.min(1,1600/Math.max(img.width,img.height));
   const c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
   c.getContext('2d').drawImage(img,0,0,c.width,c.height);
   for(let q=0.85;q>=0.4;q-=0.15){const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',q));if(blob&&blob.size<=MAX)return blob}
   throw new Error('写真が大きすぎます');
 }
 b.onclick=async()=>{
-  b.disabled=true;let done=0;const files=[...f.files].slice(0,5);
-  for(const file of files){
+  b.disabled=true;
+  for(;done<files.length;){
     m.textContent='送信中… ('+(done+1)+'/'+files.length+')';
-    try{const fd=new FormData();fd.append('photo',await shrink(file),'photo.jpg');
-      const r=await fetch(location.href,{method:'POST',body:fd});const j=await r.json();if(!r.ok)throw new Error(j.error||'送れませんでした');done++;
-    }catch(e){m.textContent=e.message+'（'+done+'枚は載せました）';b.disabled=false;return}
+    try{const fd=new FormData();fd.append('photo',await shrink(files[done]),'photo.jpg');
+      const r=await fetch(location.href,{method:'POST',body:fd});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'送れませんでした。電波の良い所でもう一度「送る」を押してください');done++;
+    }catch(e){m.textContent=(e instanceof TypeError?'通信できませんでした。電波の良い所でもう一度「送る」を押してください':e.message)+'（'+done+'枚は載せました）';b.disabled=false;return}
   }
   m.textContent='載せました（'+done+'枚）。ありがとうございます！';
 };
@@ -75,12 +77,16 @@ export async function handleUploadPost(req: Request, env: Env): Promise<Response
     return jsonRes({ error: NOT_OURS }, 403);
   }
   const filename = photo.name || "photo.jpg";
-  const created = await notion(env, "POST", "/file_uploads", { mode: "single_part", filename, content_type: photo.type });
-  await notionUpload(env, created.id, photo, filename);
-  await ensureVisitorSection(env, page.id);
-  const caption = claims.name ? [{ type: "text", text: { content: `${claims.name} さんの写真` } }] : [];
-  await notion(env, "PATCH", `/blocks/${page.id}/children`, {
-    children: [{ type: "image", image: { type: "file_upload", file_upload: { id: created.id }, caption } }],
-  });
+  try {
+    const created = await notion(env, "POST", "/file_uploads", { mode: "single_part", filename, content_type: photo.type });
+    await notionUpload(env, created.id, photo, filename);
+    await ensureVisitorSection(env, page.id);
+    const caption = claims.name ? [{ type: "text", text: { content: `${claims.name} さんの写真` } }] : [];
+    await notion(env, "PATCH", `/blocks/${page.id}/children`, {
+      children: [{ type: "image", image: { type: "file_upload", file_upload: { id: created.id }, caption } }],
+    });
+  } catch {
+    return jsonRes({ error: "Notionに載せられませんでした。少し待ってもう一度お試しください" }, 502);
+  }
   return jsonRes({ ok: true });
 }
