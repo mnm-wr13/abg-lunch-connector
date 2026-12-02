@@ -4,13 +4,13 @@ export interface Env { NOTION_TOKEN: string; UPLOAD_SECRET: string; MCP_PATH_SEC
 
 export interface RestaurantSummary {
   id: string; url: string; name: string; area?: string; genre?: string; timeSlots: string[];
-  lunchPrice?: string; dinnerPrice?: string; closingTime?: string; nearestStation?: string;
+  lunchPrice?: string; dinnerPrice?: string; closingTime?: string; nearestStation?: string; privateRoom?: string;
   recommender?: string; recommendedDish?: string; tabelog?: string; googleMaps?: string;
 }
 
 export interface NewRestaurant {
   name: string; area?: string; genre?: string; timeSlots?: string[]; lunchPrice?: string; dinnerPrice?: string;
-  closingTime?: string; nearestStation?: string; googleMaps?: string; tabelog?: string; recommender?: string; recommendedDish?: string;
+  closingTime?: string; nearestStation?: string; privateRoom?: string; googleMaps?: string; tabelog?: string; recommender?: string; recommendedDish?: string;
   dishPhotoUrls?: string[]; interiorPhotoUrls?: string[]; coverUrl?: string; photoCredit?: string;
 }
 
@@ -19,6 +19,7 @@ export const GENRES = ["和食", "洋食", "中華", "イタリアン", "フレ�
 export const TIME_SLOTS = ["ランチ", "ディナー", "会食", "お土産"];
 export const LUNCH_PRICES = ["〜¥999", "¥1000〜1999", "¥2000〜2999", "¥3000〜"];
 export const DINNER_PRICES = ["〜¥2999", "¥3000〜4999", "¥5000〜7999", "¥8000〜"];
+export const PRIVATE_ROOMS = ["⭕️", "❌", "半個室"];
 export const VISITOR_HEADING = "🙋 行った人の写真";
 export const VISITOR_GUIDE = "ここに実際に行った人が撮った写真を貼ってください。";
 export const NOT_OURS = "ABGレストランリストのお店ではありません";
@@ -44,6 +45,7 @@ export function validateNew(r: NewRestaurant): string[] {
   for (const t of r.timeSlots ?? []) pick("時間帯", t, TIME_SLOTS);
   pick("ランチ価格帯", r.lunchPrice, LUNCH_PRICES);
   pick("ディナー価格帯", r.dinnerPrice, DINNER_PRICES);
+  pick("個室", r.privateRoom, PRIVATE_ROOMS);
   const urls = [r.googleMaps, r.tabelog, r.coverUrl, ...(r.dishPhotoUrls ?? []), ...(r.interiorPhotoUrls ?? [])];
   for (const u of urls) if (u !== undefined && !isHttpUrl(u)) errs.push(`URL『${u}』が正しくありません（http(s):// で始まるURLにしてください）`);
   return errs;
@@ -65,6 +67,7 @@ export function toProperties(r: NewRestaurant): Record<string, unknown> {
   sel("ディナー価格帯", r.dinnerPrice);
   rt("閉店時間", r.closingTime);
   rt("最寄駅", r.nearestStation);
+  sel("個室", r.privateRoom);
   url("Googleマップ", r.googleMaps);
   url("食べログ", r.tabelog);
   rt("登録者", r.recommender);
@@ -83,7 +86,7 @@ export function toSummary(page: any): RestaurantSummary {
     id: page.id, url: page.url, name: plain(pr["店名"]?.title),
     area: s("エリア"), genre: s("ジャンル"), timeSlots: (pr["時間帯"]?.multi_select ?? []).map((x: any) => x.name),
     lunchPrice: s("ランチ価格帯"), dinnerPrice: s("ディナー価格帯"), closingTime: r("閉店時間"),
-    nearestStation: r("最寄駅"), recommender: r("登録者"), recommendedDish: r("お店のおすすめ料理"),
+    nearestStation: r("最寄駅"), privateRoom: s("個室"), recommender: r("登録者"), recommendedDish: r("お店のおすすめ料理"),
     tabelog: u("食べログ"), googleMaps: u("Googleマップ"),
   };
 }

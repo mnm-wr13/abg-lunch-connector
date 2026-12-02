@@ -135,3 +135,16 @@ test("toSummary reads 最寄駅", () => {
   p.properties["最寄駅"] = { type: "rich_text", rich_text: [{ plain_text: "神泉駅 徒歩3分" }] };
   expect(toSummary(p).nearestStation).toBe("神泉駅 徒歩3分");
 });
+
+test("toProperties writes 個室 select and validateNew rejects unknown 個室", () => {
+  const p: any = toProperties({ name: "店", privateRoom: "半個室" });
+  expect(p["個室"]).toEqual({ select: { name: "半個室" } });
+  expect(validateNew({ name: "店", privateRoom: "⭕️" })).toEqual([]);
+  expect(validateNew({ name: "店", privateRoom: "あり" }).length).toBe(1);
+});
+
+test("toSummary reads 個室", () => {
+  const p: any = page("p1", { name: "店" });
+  p.properties["個室"] = { type: "select", select: { name: "❌" } };
+  expect(toSummary(p).privateRoom).toBe("❌");
+});

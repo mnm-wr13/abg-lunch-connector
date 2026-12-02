@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { notion } from "./notion";
 import {
-  DATA_SOURCE_ID, DINNER_PRICES, GENRES, LUNCH_PRICES, TIME_SLOTS,
+  DATA_SOURCE_ID, DINNER_PRICES, GENRES, LUNCH_PRICES, PRIVATE_ROOMS, TIME_SLOTS,
   assertOurPage, ensureVisitorSection, findDuplicate, jstDate, normalizeTabelog,
   photoSectionBlocks, queryRestaurants, toProperties, toSummary, validateNew,
   type Env, type NewRestaurant,
@@ -31,9 +31,10 @@ const searchShape = {
   area: str(50).optional().describe("エリア（最寄り駅名。例：渋谷）"),
   genre: z.enum(GENRES as [string, ...string[]]).optional(),
   time_slot: z.enum(TIME_SLOTS as [string, ...string[]]).optional(),
+  private_room: z.enum(PRIVATE_ROOMS as [string, ...string[]]).optional().describe("個室（⭕️=個室あり／❌=なし／半個室）"),
   limit: z.number().int().min(1).max(50).optional().describe("最大件数（既定20）"),
 };
-type SearchArgs = { keyword?: string; tabelog_url?: string; area?: string; genre?: string; time_slot?: string; limit?: number };
+type SearchArgs = { keyword?: string; tabelog_url?: string; area?: string; genre?: string; time_slot?: string; private_room?: string; limit?: number };
 
 export function searchRestaurants(env: Env, a: SearchArgs): Promise<Result> {
   return guard(async () => {
@@ -43,6 +44,7 @@ export function searchRestaurants(env: Env, a: SearchArgs): Promise<Result> {
     if (a.area) and.push({ property: "エリア", select: { equals: a.area } });
     if (a.genre) and.push({ property: "ジャンル", select: { equals: a.genre } });
     if (a.time_slot) and.push({ property: "時間帯", multi_select: { contains: a.time_slot } });
+    if (a.private_room) and.push({ property: "個室", select: { equals: a.private_room } });
     const pages = await queryRestaurants(env, and.length ? { and } : undefined, a.limit ?? 20);
     return pages.length ? ok(json(pages.map(toSummary))) : ok("見つかりませんでした");
   });
@@ -57,6 +59,7 @@ const addShape = {
   dinner_price: z.enum(DINNER_PRICES as [string, ...string[]]).optional(),
   closing_time: str(300).optional(),
   nearest_station: str(100).optional().describe("最寄駅と徒歩分数（例：渋谷駅 徒歩5分）。食べログ・Googleマップで調べて入れる。複数あれば近い順に「、」区切り"),
+  private_room: z.enum(PRIVATE_ROOMS as [string, ...string[]]).optional().describe("個室：食べログの「個室」欄が「有」なら⭕️、「無」なら❌、半個室のみなら半個室。分からなければ省略"),
   google_maps_url: str(2000).optional(),
   tabelog_url: str(2000).optional(),
   recommender: str(100).optional().describe("登録者（ユーザーの名前）"),
@@ -68,7 +71,7 @@ const addShape = {
 };
 type AddArgs = {
   name: string; area?: string; genre?: string; time_slots?: string[]; lunch_price?: string; dinner_price?: string;
-  closing_time?: string; nearest_station?: string; google_maps_url?: string; tabelog_url?: string; recommender?: string; recommended_dish?: string;
+  closing_time?: string; nearest_station?: string; private_room?: string; google_maps_url?: string; tabelog_url?: string; recommender?: string; recommended_dish?: string;
   dish_photo_urls?: string[]; interior_photo_urls?: string[]; cover_url?: string; photo_credit?: string;
 };
 
@@ -76,7 +79,7 @@ export function addRestaurant(env: Env, a: AddArgs): Promise<Result> {
   return guard(async () => {
     const r: NewRestaurant = {
       name: a.name, area: a.area, genre: a.genre, timeSlots: a.time_slots, lunchPrice: a.lunch_price, dinnerPrice: a.dinner_price,
-      closingTime: a.closing_time, nearestStation: a.nearest_station, googleMaps: a.google_maps_url, tabelog: a.tabelog_url, recommender: a.recommender,
+      closingTime: a.closing_time, nearestStation: a.nearest_station, privateRoom: a.private_room, googleMaps: a.google_maps_url, tabelog: a.tabelog_url, recommender: a.recommender,
       recommendedDish: a.recommended_dish, dishPhotoUrls: a.dish_photo_urls, interiorPhotoUrls: a.interior_photo_urls,
       coverUrl: a.cover_url, photoCredit: a.photo_credit,
     };
